@@ -73,4 +73,5 @@ def encrypt(data: str, passphrase: str) -> bytes:
 if __name__ == "__main__":
     data = "BigSecretThing"
     passphrase = "Testing"
-    print(encrypt(data, passphrase)) # b'gAAAAABkkRi4yHq2FiRVu9Ou0mMuiMaIv2MNOYiq3ia0jzM_7x2mbz839k-7cXlzUAjRntJy0_8AkzTw2Q1Y1T0U18-4M2A6xw=='
+    print("Data Decrypted:", data)
+    print("data Encrypted:", encrypt(data, passphrase))

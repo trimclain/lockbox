@@ -61,6 +61,7 @@ def decrypt(token: bytes, passphrase: str) -> str:
 
 
 if __name__ == "__main__":
-    data = b'gAAAAABkkRib_8jE3UTB13_CpefhipOnl08ORy0A0dXJg_mt_tc6Ac19B0201utR45c_rkXWW4j8jbcskZMt_A24icdInTu_hA=='
+    data = b'gAAAAABp9IwkiHq2AskA9YN9y0D6g6tGO1DxQwixreC-BXv2SzqrnSB-1HuR2VyMU4IIZBl4tUmn7YHVS6wF0gkIrn3pzKXcYg=='
     passphrase = "Testing"
-    print(decrypt(data, passphrase)) # BigSecretThing
+    print("Data Encrypted:", data)
+    print("Data Decrypted:", decrypt(data, passphrase))
