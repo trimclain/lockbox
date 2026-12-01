@@ -1,31 +1,18 @@
 #!/usr/bin/env python3
 
 import os
-import sys
 import tkinter as tk
-from tkinter import messagebox
+from pathlib import Path
+from tkinter import messagebox, simpledialog
 
-from scripts import decryptor, encryptor, rpg
+from cryptography.fernet import InvalidToken
+
+from scripts import rpg
+from scripts.vault import Vault
 
 # ********************************* GLOBALS ***********************************
-PATH = sys.path[0]
-
-PASSWD = os.path.join(PATH, ".pw")
-if not os.path.isfile(PASSWD):
-    print("WELCOME!")
-    try:
-        new_pas = input("Enter new root password: ")
-        encryptor.encrypt_to_file(PASSWD, new_pas, "somesaltyjuicer")
-    except KeyboardInterrupt:
-        print("\nBye.")
-        sys.exit(0)
-
-DB_PATH = os.path.join(PATH, ".db")
-if not os.path.exists(DB_PATH):
-    os.mkdir(DB_PATH)
-
-# TODO: "somesaltyjuicer" could/should be changed/decided somehow
-access = decryptor.decrypt_from_file(PASSWD, "somesaltyjuicer")
+PATH = Path(__file__).resolve().parent
+vault = Vault(PATH / ".vault")
 
 # Customizing root
 main_font = ("Arial", 14)  # 10 fonts
@@ -80,22 +67,33 @@ class PopupWindow:
         top.protocol("WM_DELETE_WINDOW", self.on_closing)
 
     def cleanup(self, event=None):
-        self.value = self.popup_window_entry.get()
-        if self.value:
-            if self.value == access:
-                self.top.destroy()
-                root.deiconify()
+        password = self.popup_window_entry.get()
+        if not password:
+            return
+
+        self.popup_window_entry.delete(0, tk.END)
+        try:
+            vault.unlock(password)
+        except InvalidToken:
+            self.attempts += 1
+            messagebox.showerror(
+                "Unlock failed",
+                f"Wrong password or damaged vault. Remaining attempts: {3 - self.attempts}",
+                parent=self.top,
+            )
+            if self.attempts == 3:
+                self.on_closing()
             else:
-                self.attempts += 1
-                if self.attempts == 3:
-                    root.quit()
-                self.popup_window_entry .delete(0, "end")
-                messagebox.showerror(
-                    "Incorrect Password", "Wrong password!\nRemaining attempts: "
-                    + str(3 - self.attempts)
-                )
-                self.top.focus_force()
-                self.popup_window_entry.focus()
+                self.popup_window_entry.focus_set()
+            return
+        except (OSError, ValueError) as error:
+            messagebox.showerror("Could not open vault", str(error), parent=self.top)
+            self.on_closing()
+            return
+
+        self.top.destroy()
+        update_listbox()
+        root.deiconify()
 
     def on_closing(self):
         self.top.destroy()
@@ -155,15 +153,13 @@ class AddWindow:
         log = self.login.get()
         pas = self.password.get()
         if name and log and pas:
+            accounts = dict(vault.accounts)
+            accounts[name] = f"Login: {log}\nPassword: {pas}"
+            if not save_accounts(accounts, self.window):
+                return
             self.accname.delete(0, "end")
             self.login.delete(0, tk.END)
             self.password.delete(0, "end")
-            line1 = "Login: " + log
-            line2 = "Password: " + pas
-            txtfile = os.path.join(DB_PATH, name + "Acc.txt")
-            with open(txtfile, "w") as file:
-                file.write(f"{line1}\n{line2}")
-            encryptor.encrypt_file(txtfile, access)
             messagebox.showinfo(
                 "Success", "{} was successfuly added!".format(name))
             self.window.focus_force()
@@ -187,7 +183,6 @@ class NameOrPasChangeWindow:
         root.withdraw()
         if oldname:
             self.oldname = oldname
-            self.oldpather = oldname + "Acc.txt"
         popWin = self.popWin = tk.Toplevel(root)
         if oldname:
             popWin.title("Rename")
@@ -213,13 +208,13 @@ class NameOrPasChangeWindow:
             self.en_box.insert(0, oldname)
         self.en_box.pack(padx=5)
         # binding Enter to same Button function
-        self.en_box.bind("<Return>", self.adname)
+        action = self.adname if oldname else self.changepass
+        self.en_box.bind("<Return>", action)
         self.en_box.focus()
         self.btn = tk.Button(popWin, text="Submit", font=main_font, bd=2)
-        if oldname:
-            self.btn.config(command=self.adname)
-        else:
-            self.btn.config(command=self.changepass)
+        self.btn.config(command=action)
+        if not oldname:
+            self.en_box.config(show="*")
         self.btn.pack(side="right")
 
         # do after close button pressed
@@ -229,22 +224,26 @@ class NameOrPasChangeWindow:
         enteredname = self.en_box.get()
         if enteredname:
             self.en_box.delete(0, "end")
-            pather2file = os.path.join(DB_PATH, self.oldpather)
-            os.rename(pather2file, os.path.join(
-                DB_PATH, enteredname + "Acc.txt"))
+            accounts = dict(vault.accounts)
+            accounts[enteredname] = accounts.pop(self.oldname)
+            if not save_accounts(accounts, self.popWin):
+                return
             ok = messagebox.showinfo(
                 "Success", f"{self.oldname} was successfuly changed to {enteredname}")
             if ok == "ok":
                 self.on_closing()
 
-    def changepass(self):
+    def changepass(self, event=None):
         enteredpass = self.en_box.get()
         if enteredpass:
             self.en_box.delete(0, "end")
-            with open(os.path.join(PATH, ".pw.txt"), "w") as f:
-                f.write(enteredpass)
-            encryptor.encrypt_file(os.path.join(
-                PATH, ".pw.txt"), "somesaltyjuicer")
+            if not confirm_password(enteredpass, self.popWin):
+                return
+            try:
+                vault.change_password(enteredpass)
+            except (OSError, ValueError) as error:
+                messagebox.showerror("Could not update password", str(error), parent=self.popWin)
+                return
             ok = messagebox.showinfo("Success", "Password updated successfuly")
             if ok == "ok":
                 self.on_closing()
@@ -257,42 +256,51 @@ class NameOrPasChangeWindow:
 
 
 # ******************************** FUNCTIONS **********************************
+def confirm_password(password, parent):
+    confirmation = simpledialog.askstring(
+        "Confirm password", "Re-enter the new vault password:", show="*", parent=parent
+    )
+    if confirmation is None:
+        return False
+    if confirmation != password:
+        messagebox.showerror("Password mismatch", "The passwords do not match.", parent=parent)
+        return False
+    return True
+
+
+def save_accounts(accounts, parent):
+    try:
+        vault.save(accounts)
+    except OSError as error:
+        messagebox.showerror("Could not save accounts", str(error), parent=parent)
+        return False
+    return True
+
+
 def update_listbox():
     listbox.delete(0, "end")
-    accs = os.listdir(DB_PATH)
-    accs.sort()  # making alphabetic order
-    if accs:
-        menubar.entryconfig("Password", state="disabled")
-        for a in accs:
-            a = a.split(".")[0][:-3]
-            listbox.insert(tk.END, a)
-            del_button["state"] = "normal"
-            show_button["state"] = "normal"
-
-    else:
-        del_button.config(state=tk.DISABLED)
-        show_button.config(state=tk.DISABLED)
-        menubar.entryconfig("Password", state=tk.NORMAL)
+    for name in sorted(vault.accounts):
+        listbox.insert(tk.END, name)
+    account_action_state = tk.NORMAL if vault.accounts else tk.DISABLED
+    del_button.config(state=account_action_state)
+    show_button.config(state=account_action_state)
+    info_label.config(text="")
 
 
 def update_status(event=None):
     tup = listbox.curselection()
     if tup:
-        len_accs = len(os.listdir(DB_PATH))
+        len_accs = len(vault.accounts)
         texnum = tup[0] + 1
         status_bar.config(text=f"{texnum} of {len_accs}")
         info_label.config(text="")
 
 
 def show_info():
-    accs = os.listdir(DB_PATH)
-    accs.sort()
     tup = listbox.curselection()
     if tup:
         accname = listbox.get(tup[0])
-        txtfile = os.path.join(DB_PATH, accname + "Acc.txt")
-        data = decryptor.decrypt_from_file(txtfile, access)
-        info_label["text"] = data
+        info_label["text"] = vault.accounts[accname]
 
 
 def delete_acc():
@@ -301,13 +309,11 @@ def delete_acc():
         answer = messagebox.askquestion(
             "Delete", "Are you sure you want to delete this account?")
         if answer == "yes":
-            currentselection = tup[0]
-            filepth = os.path.join(DB_PATH, listbox.get(
-                currentselection) + "Acc.txt")
-            os.remove(filepth)
-            update_listbox()
-            status_bar.config(text="")
-
+            accounts = dict(vault.accounts)
+            del accounts[listbox.get(tup[0])]
+            if save_accounts(accounts, root):
+                update_listbox()
+                status_bar.config(text="")
 
 def rename_entry():
     tup = listbox.curselection()
@@ -332,11 +338,6 @@ root.tk.call("wm", "iconphoto", root._w, icon)
 root.geometry("{}x{}+{}+{}".format(400, 570, 500, 30))
 root.resizable(width=False, height=False)  # not resizable
 root.withdraw()
-
-
-pW = PopupWindow(root)  # the main passw windows
-
-root.focus_force()
 
 
 # ------------------
@@ -364,7 +365,6 @@ option_menu.add_command(label="Change Show Button Color")
 option_menu.add_command(label="Change Delete Button Color")
 
 
-# TODO: fix this
 # Change Password item
 change_pass_menu = tk.Menu(menubar)
 menubar.add_cascade(label="Password", menu=change_pass_menu)
@@ -410,8 +410,36 @@ info_label.pack()
 status_bar = tk.Label(root, bd=1, relief=tk.SUNKEN, anchor=tk.E, bg=MAIN_COLOR)
 status_bar.pack(fill=tk.BOTH)
 
-update_listbox()
+
+def open_vault():
+    if vault.path.exists():
+        PopupWindow(root)
+        return True
+
+    while True:
+        password = simpledialog.askstring(
+            "Create vault", "Choose a new vault password:", show="*", parent=root
+        )
+        if password is None:
+            return False
+        if not password:
+            messagebox.showerror("Password required", "Enter a non-empty password.", parent=root)
+            continue
+        if confirm_password(password, root):
+            break
+
+    try:
+        vault.change_password(password)
+    except (OSError, ValueError) as error:
+        messagebox.showerror("Could not create vault", str(error), parent=root)
+        return False
+
+    update_listbox()
+    root.deiconify()
+    return True
 
 
-# Looping the root
-root.mainloop()
+if open_vault():
+    root.mainloop()
+else:
+    root.destroy()

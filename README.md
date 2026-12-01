@@ -22,3 +22,7 @@ Run
 ```
 ./main.py
 ```
+
+On first launch, choose and confirm a vault password. Lockbox stores your
+encrypted accounts in `.vault` next to `main.py`. Back up that file to keep a
+copy of your vault.
