@@ -10,7 +10,7 @@ make
 ```
 2. Source the venv
 ```
-source venv/bin/activate
+source .venv/bin/activate
 ```
 3. Install required modules
 ```

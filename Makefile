@@ -40,7 +40,7 @@ ifeq ($(HAS_UV),true)
 	CREATE_VENV := uv venv
 	INSTALL_REQS_VENV := uv pip install cryptography
 else
-	CREATE_VENV := python3 -m venv venv
+	CREATE_VENV := python3 -m venv .venv
 	INSTALL_REQS_VENV := python3 -m pip install cryptography
 endif
 
