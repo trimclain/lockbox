@@ -3,3 +3,5 @@ __pycache__
 
 .pw
 db
+.vault
+.vault.lock

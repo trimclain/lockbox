@@ -38,10 +38,10 @@ endif
 HAS_UV := $(shell if command -v uv > /dev/null 2>&1; then echo true; fi)
 ifeq ($(HAS_UV),true)
 	CREATE_VENV := uv venv
-	INSTALL_REQS_VENV := uv pip install cryptography
+	INSTALL_REQS_VENV := uv pip install 'cryptography>=44'
 else
 	CREATE_VENV := python3 -m venv .venv
-	INSTALL_REQS_VENV := python3 -m pip install cryptography
+	INSTALL_REQS_VENV := python3 -m pip install 'cryptography>=44'
 endif
 
 help: distrocheck
@@ -78,7 +78,7 @@ software: distrocheck
 
 reqs: distrocheck
 	@# Install requirements
-	if ! python3 -c "import cryptography" &>/dev/null; then
+	if ! python3 -c "from cryptography.hazmat.primitives.kdf.argon2 import Argon2id" &>/dev/null; then
 		if [[ -n "$$VIRTUAL_ENV" ]]; then \
 			echo "Installing cryptography module into venv..."; \
 			$(INSTALL_REQS_VENV); \
@@ -94,6 +94,9 @@ reqs: distrocheck
 	else \
 		echo "cryptography module is already installed"; \
 	fi
+
+	python3 -c "from cryptography.hazmat.primitives.kdf.argon2 import Argon2id; Argon2id(salt=bytes(16), length=32, iterations=1, lanes=1, memory_cost=8).derive(b'')" \
+		|| { echo "Argon2id is unavailable. Activate .venv and install cryptography>=44."; exit 1; }
 
 install: distrocheck
 	@make software
