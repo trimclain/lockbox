@@ -18,10 +18,13 @@ make reqs
 ```
 
 ## How to use
-Run
+Run from the project directory
 ```
-./main.py
+./start
 ```
+
+The launcher uses the project's virtual environment when present, so you only
+need to activate it during installation.
 
 On first launch, choose and confirm a vault password. Lockbox stores your
 encrypted accounts in `.vault` next to `main.py`. Back up that file to keep a
