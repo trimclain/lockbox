@@ -31,13 +31,6 @@ ADD_BTN_COLOR = "#F5F5F5"
 GENERATE_BTN_COLOR = "#56A656"
 HIGHLIGHT_COLOR = "#A1B0BC"
 
-pW_width, pW_height, pW_x, pW_y = (215, 117, 550, 200)  # popupWindow geometry
-mr_width, mr_height, mr_x, mr_y = (400, 570, 500, 30)  # Main Root geometry
-aW_width, aW_height, aW_x, aW_y = (420, 187, 500, 200)  # addWindows geometry
-npcw_width, npcw_height, npcw_x, npcw_y = (
-    215, 100, 550, 200)  # NameOrPasChangeWindow geometry
-
-
 # ********************************* CLASSES ***********************************
 class PopupWindow:
 
@@ -46,7 +39,6 @@ class PopupWindow:
     def __init__(self, master):
         top = self.top = tk.Toplevel(master)
         top.title("")
-        top.geometry("{}x{}+{}+{}".format(pW_width, pW_height, pW_x, pW_y))
         top.resizable(width=False, height=False)
         icon1 = tk.PhotoImage(
             file=os.path.join(PATH, "img", "icon3.png")
@@ -116,7 +108,6 @@ class AccountWindow:
         root.withdraw()
         window = self.window = tk.Toplevel(master)
         window.title(title)
-        window.geometry("{}x{}+{}+{}".format(aW_width, aW_height, aW_x, aW_y))
         window.resizable(width=False, height=False)
         icon2 = tk.PhotoImage(
             file=os.path.join(PATH, "img", "icon3.png")
@@ -139,10 +130,11 @@ class AccountWindow:
             self.login.insert(0, login.removeprefix("Login: "))
             self.password.insert(0, password)
         self.password.bind("<Return>", self.submit)
-        self.generate_b = tk.Button(window, text="Generate", command=self.generate_command,
+        button_row = tk.Frame(window)
+        self.generate_b = tk.Button(button_row, text="Generate", command=self.generate_command,
                                     font=main_font, bg=GENERATE_BTN_COLOR, bd=3, padx=10, pady=8)
         self.generate_b.config(highlightbackground=HIGHLIGHT_COLOR)
-        self.submit_b = tk.Button(window, text="Save" if editing else "Add", command=self.submit,
+        self.submit_b = tk.Button(button_row, text="Save" if editing else "Add", command=self.submit,
                                   font=main_font, bg="white", bd=3, padx=40, pady=8)
         self.submit_b.config(highlightbackground=HIGHLIGHT_COLOR)
 
@@ -155,8 +147,10 @@ class AccountWindow:
         self.login.grid(row=2, column=1, padx=5, pady=2)
         self.password.grid(row=3, column=1, padx=5, pady=2)
 
-        self.submit_b.grid(row=4, column=1, sticky=tk.E, padx=5, pady=4)
-        self.generate_b.grid(row=4, column=1, sticky=tk.W, padx=5, pady=4)
+        button_row.grid(row=4, column=1, sticky=tk.EW, padx=5, pady=4)
+        button_row.columnconfigure(0, weight=1)
+        self.generate_b.grid(row=0, column=0, sticky=tk.W, padx=(0, 10))
+        self.submit_b.grid(row=0, column=1, sticky=tk.E)
 
         (self.login if editing else self.accname).focus()
 
@@ -209,8 +203,6 @@ class NameOrPasChangeWindow:
             popWin.title("Rename")
         else:
             popWin.title("New Password")
-        popWin.geometry("{}x{}+{}+{}".format(npcw_width,
-                        npcw_height, npcw_x, npcw_y))
         popWin.resizable(width=False, height=False)
         icon3 = tk.PhotoImage(file=os.path.join(
             PATH, "img", "icon3.png"))  # Icon
@@ -383,8 +375,6 @@ logger.info("Lockbox started")
 root.title("Password Manager")  # Title
 icon = tk.PhotoImage(file=os.path.join(PATH, "img", "icon3.png"))  # Icon
 root.tk.call("wm", "iconphoto", root._w, icon)
-root.geometry("{}x{}+{}+{}".format(400, 570, 500, 30))
-root.resizable(width=False, height=False)  # not resizable
 root.withdraw()
 
 
@@ -422,11 +412,8 @@ change_pass_menu.add_command(label="EDIT", command=change_main_pass)
 # ------------------
 # Frames
 top_frame = tk.LabelFrame(root)
-top_frame.pack()
 mid_frame = tk.LabelFrame(root, bg=MAIN_COLOR)
-mid_frame.pack()
 bot_frame = tk.LabelFrame(root)
-bot_frame.pack()
 
 # Top Frame
 scrollbar = tk.Scrollbar(top_frame)
@@ -435,7 +422,7 @@ listbox = tk.Listbox(top_frame, width=40, height=15,
                      font=listbox_item_font, yscrollcommand=scrollbar.set)
 # listbox.config(selectmode=tk.SINGLE) for single choice in lisstbox
 listbox.bind("<<ListboxSelect>>", update_status)
-listbox.pack()
+listbox.pack(fill=tk.BOTH, expand=True)
 scrollbar.config(command=listbox.yview)
 
 # Middle Frame
@@ -456,7 +443,19 @@ info_label = tk.Label(bot_frame, width=50, height=6,
 info_label.pack()
 
 status_bar = tk.Label(root, bd=1, relief=tk.SUNKEN, anchor=tk.E, bg=MAIN_COLOR)
-status_bar.pack(fill=tk.BOTH)
+
+# Reserve space for the controls before giving the list the remaining room.
+status_bar.pack(side=tk.BOTTOM, fill=tk.X)
+bot_frame.pack(side=tk.BOTTOM)
+mid_frame.pack(side=tk.BOTTOM)
+top_frame.pack(fill=tk.BOTH, expand=True)
+
+# Measure the minimum with three account rows, then restore the opening size.
+opening_list_height = listbox.cget("height")
+listbox.configure(height=3)
+root.update_idletasks()
+root.minsize(root.winfo_reqwidth(), root.winfo_reqheight())
+listbox.configure(height=opening_list_height)
 
 
 def open_vault():
