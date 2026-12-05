@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 
+import argparse
+import logging
 import os
 import tkinter as tk
 from pathlib import Path
@@ -9,6 +11,8 @@ from cryptography.fernet import InvalidToken
 
 from scripts import rpg
 from scripts.vault import Vault
+
+logger = logging.getLogger("lockbox")
 
 # ********************************* GLOBALS ***********************************
 PATH = Path(__file__).resolve().parent
@@ -76,6 +80,7 @@ class PopupWindow:
             vault.unlock(password)
         except InvalidToken:
             self.attempts += 1
+            logger.warning("Vault unlock rejected. Attempt %d of 3", self.attempts)
             messagebox.showerror(
                 "Unlock failed",
                 f"Wrong password or damaged vault. Remaining attempts: {3 - self.attempts}",
@@ -87,10 +92,12 @@ class PopupWindow:
                 self.popup_window_entry.focus_set()
             return
         except (OSError, ValueError) as error:
+            logger.error("Could not open vault (%s)", type(error).__name__)
             messagebox.showerror("Could not open vault", str(error), parent=self.top)
             self.on_closing()
             return
 
+        logger.info("Vault unlocked")
         self.top.destroy()
         update_listbox()
         root.deiconify()
@@ -163,7 +170,8 @@ class AccountWindow:
         if name and log and pas:
             accounts = dict(vault.accounts)
             accounts[name] = f"Login: {log}\nPassword: {pas}"
-            if not save_accounts(accounts, self.window):
+            operation = "edit account" if self.name is not None else "add account"
+            if not save_accounts(accounts, self.window, operation):
                 return
             if self.name is not None:
                 self.on_closing()
@@ -239,7 +247,7 @@ class NameOrPasChangeWindow:
             self.en_box.delete(0, "end")
             accounts = dict(vault.accounts)
             accounts[enteredname] = accounts.pop(self.oldname)
-            if not save_accounts(accounts, self.popWin):
+            if not save_accounts(accounts, self.popWin, "rename account"):
                 return
             ok = messagebox.showinfo(
                 "Success", f"{self.oldname} was successfuly changed to {enteredname}")
@@ -255,8 +263,10 @@ class NameOrPasChangeWindow:
             try:
                 vault.change_password(enteredpass)
             except (OSError, ValueError) as error:
+                logger.error("Could not update vault password (%s)", type(error).__name__)
                 messagebox.showerror("Could not update password", str(error), parent=self.popWin)
                 return
+            logger.info("Vault password updated")
             ok = messagebox.showinfo("Success", "Password updated successfuly")
             if ok == "ok":
                 self.on_closing()
@@ -281,12 +291,14 @@ def confirm_password(password, parent):
     return True
 
 
-def save_accounts(accounts, parent):
+def save_accounts(accounts, parent, operation):
     try:
         vault.save(accounts)
     except OSError as error:
+        logger.error("Could not %s (%s, errno=%s)", operation, type(error).__name__, error.errno)
         messagebox.showerror("Could not save accounts", str(error), parent=parent)
         return False
+    logger.info("Account change saved (%s)", operation)
     return True
 
 
@@ -324,7 +336,7 @@ def delete_acc():
         if answer == "yes":
             accounts = dict(vault.accounts)
             del accounts[listbox.get(tup[0])]
-            if save_accounts(accounts, root):
+            if save_accounts(accounts, root, "delete account"):
                 update_listbox()
                 status_bar.config(text="")
 
@@ -350,9 +362,24 @@ def change_main_pass():
     NameOrPasChangeWindow(root)
 
 
+def report_callback_exception(exc_type, _error, _traceback):
+    # Tk error messages can include values passed to widgets.
+    logger.error("Unexpected error in UI callback (%s)", exc_type.__name__)
+
+
 # *********************************** DRAW ************************************
+parser = argparse.ArgumentParser(description="Run the Lockbox password manager.")
+parser.add_argument("--verbose", "-v", action="store_true", help="Log successful operations too.")
+args = parser.parse_args()
+logging.basicConfig(
+    level=logging.INFO if args.verbose else logging.WARNING,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+
 # Defining root
 root = tk.Tk()
+root.report_callback_exception = report_callback_exception
+logger.info("Lockbox started")
 root.title("Password Manager")  # Title
 icon = tk.PhotoImage(file=os.path.join(PATH, "img", "icon3.png"))  # Icon
 root.tk.call("wm", "iconphoto", root._w, icon)
@@ -452,9 +479,11 @@ def open_vault():
     try:
         vault.change_password(password)
     except (OSError, ValueError) as error:
+        logger.error("Could not create vault (%s)", type(error).__name__)
         messagebox.showerror("Could not create vault", str(error), parent=root)
         return False
 
+    logger.info("Vault created")
     update_listbox()
     root.deiconify()
     return True
@@ -464,3 +493,4 @@ if open_vault():
     root.mainloop()
 else:
     root.destroy()
+logger.info("Lockbox closed")

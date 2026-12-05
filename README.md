@@ -25,6 +25,12 @@ On first launch, choose and confirm a vault password. Lockbox stores your
 encrypted accounts in `.vault` next to `main.py`. Back up that file to keep a
 copy of your vault.
 
+## Logging
+
+Lockbox writes warnings and errors to standard error. Run `./start --verbose`
+to also see startup, shutdown, and successful vault and account operations.
+Log messages omit account names, logins, and passwords.
+
 ## Run checks
 
 ```sh
