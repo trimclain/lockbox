@@ -13,7 +13,7 @@ from .vault import Vault
 logger = logging.getLogger("lockbox")
 
 # ********************************* GLOBALS ***********************************
-ICON_PATH = Path(__file__).with_name("icon3.png")
+ICON_PATH = Path(__file__).with_name("img") / "icon3.png"
 
 # Customizing root
 main_font = ("Arial", 14)  # 10 fonts
@@ -37,8 +37,6 @@ class PopupWindow:
         top = self.top = tk.Toplevel(master)
         top.title("")
         top.resizable(width=False, height=False)
-        icon1 = tk.PhotoImage(file=ICON_PATH)
-        top.tk.call("wm", "iconphoto", top._w, icon1)
         top.focus_force()
         self.popup_window_label = tk.Label(
             top, text=" Password: ",
@@ -104,8 +102,6 @@ class AccountWindow:
         window = self.window = tk.Toplevel(master)
         window.title(title)
         window.resizable(width=False, height=False)
-        icon2 = tk.PhotoImage(file=ICON_PATH)
-        window.tk.call("wm", "iconphoto", window._w, icon2)
         window.focus_force()
 
         self.head_label = tk.Label(
@@ -197,8 +193,6 @@ class NameOrPasChangeWindow:
         else:
             popWin.title("New Password")
         popWin.resizable(width=False, height=False)
-        icon3 = tk.PhotoImage(file=ICON_PATH)  # Icon
-        popWin.tk.call("wm", "iconphoto", popWin._w, icon3)
         popWin.focus_force()
         if oldname:
             what = "Account Name"
@@ -403,8 +397,8 @@ def main():
     root.report_callback_exception = report_callback_exception
     logger.info("Lockbox started")
     root.title("Password Manager")  # Title
-    icon = tk.PhotoImage(file=ICON_PATH)  # Icon
-    root.tk.call("wm", "iconphoto", root._w, icon)
+    icon = tk.PhotoImage(master=root, file=ICON_PATH)
+    root.iconphoto(True, icon)
     root.withdraw()
 
 

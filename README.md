@@ -65,6 +65,10 @@ it is and will be available if you reinstall.
 Run `./start` from the repository. It creates or updates the project's `.venv`
 with the locked dependencies as needed.
 
+To change the window icon, edit `ICON_PATH` in [`lockbox/app.py`](lockbox/app.py)
+to use one of the three images in `lockbox/img`. Run `./install` again to apply
+the change to the installed command.
+
 If Tkinter is missing, install `python3-tk` on Debian or Ubuntu, or `tk` on Arch
 Linux. To use the system Python for the source launcher, run
 `uv sync --locked --python /usr/bin/python3` before running `./start`.
