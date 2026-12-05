@@ -100,12 +100,15 @@ class PopupWindow:
         root.destroy()
 
 
-class AddWindow:
+class AccountWindow:
 
-    def __init__(self, master):
+    def __init__(self, master, name=None):
+        self.name = name
+        editing = name is not None
+        title = "Edit Account" if editing else "New Account"
         root.withdraw()
         window = self.window = tk.Toplevel(master)
-        window.title("Account List")
+        window.title(title)
         window.geometry("{}x{}+{}+{}".format(aW_width, aW_height, aW_x, aW_y))
         window.resizable(width=False, height=False)
         icon2 = tk.PhotoImage(
@@ -115,19 +118,24 @@ class AddWindow:
         window.focus_force()
 
         self.head_label = tk.Label(
-            window, text="New Account", font=("Bitstream Vera Serif", 18))
+            window, text=title, font=("Bitstream Vera Serif", 18))
         self.accname_label = tk.Label(window, text="Name: ", font=main_font)
         self.login_label = tk.Label(window, text="Login: ", font=main_font)
         self.passw_label = tk.Label(window, text="Password: ", font=main_font)
         self.accname = tk.Entry(window, font=main_font, bd=2, width=30)
         self.login = tk.Entry(window, font=main_font, bd=2, width=30)
         self.password = tk.Entry(window, font=main_font, bd=2, width=30)
-        # Binding Enter to do same as add button
-        self.password.bind("<Return>", self.addacc_command)
+        if editing:
+            login, _, password = vault.accounts[name].partition("\nPassword: ")
+            self.accname.insert(0, name)
+            self.accname.config(state="readonly")
+            self.login.insert(0, login.removeprefix("Login: "))
+            self.password.insert(0, password)
+        self.password.bind("<Return>", self.submit)
         self.generate_b = tk.Button(window, text="Generate", command=self.generate_command,
                                     font=main_font, bg=GENERATE_BTN_COLOR, bd=3, padx=10, pady=8)
         self.generate_b.config(highlightbackground=HIGHLIGHT_COLOR)
-        self.submit_b = tk.Button(window, text="Add", command=self.addacc_command,
+        self.submit_b = tk.Button(window, text="Save" if editing else "Add", command=self.submit,
                                   font=main_font, bg="white", bd=3, padx=40, pady=8)
         self.submit_b.config(highlightbackground=HIGHLIGHT_COLOR)
 
@@ -143,12 +151,12 @@ class AddWindow:
         self.submit_b.grid(row=4, column=1, sticky=tk.E, padx=5, pady=4)
         self.generate_b.grid(row=4, column=1, sticky=tk.W, padx=5, pady=4)
 
-        self.accname.focus()
+        (self.login if editing else self.accname).focus()
 
         # do after close button pressed
         window.protocol("WM_DELETE_WINDOW", self.on_closing)
 
-    def addacc_command(self, event=None):
+    def submit(self, event=None):
         name = self.accname.get()
         log = self.login.get()
         pas = self.password.get()
@@ -156,6 +164,11 @@ class AddWindow:
             accounts = dict(vault.accounts)
             accounts[name] = f"Login: {log}\nPassword: {pas}"
             if not save_accounts(accounts, self.window):
+                return
+            if self.name is not None:
+                self.on_closing()
+                listbox.selection_set(sorted(vault.accounts).index(name))
+                update_status()
                 return
             self.accname.delete(0, "end")
             self.login.delete(0, tk.END)
@@ -325,6 +338,14 @@ def rename_entry():
         messagebox.showinfo("Choose Item", "You need to select an Account.")
 
 
+def edit_entry():
+    selection = listbox.curselection()
+    if selection:
+        AccountWindow(root, name=listbox.get(selection[0]))
+    else:
+        messagebox.showinfo("Choose Item", "You need to select an Account.")
+
+
 def change_main_pass():
     NameOrPasChangeWindow(root)
 
@@ -350,7 +371,7 @@ root.config(menu=menubar)
 file_menu = tk.Menu(menubar)
 menubar.add_cascade(label="File", menu=file_menu)
 file_menu.add_command(label="Rename", command=rename_entry)
-file_menu.add_command(label="Edit")
+file_menu.add_command(label="Edit", command=edit_entry)
 file_menu.add_separator()
 file_menu.add_command(label="Exit", command=root.quit)
 
@@ -398,7 +419,7 @@ show_button = tk.Button(mid_frame, text="Show", font=button_font,
                         bd=3, bg=SHOW_BTN_COLOR, fg="white", command=show_info)
 show_button.pack(side="left", ipadx=15, ipady=7)
 add_button = tk.Button(mid_frame, text="Add Account", font=button_font,
-                       bg=ADD_BTN_COLOR, bd=3, command=lambda: AddWindow(root))
+                       bg=ADD_BTN_COLOR, bd=3, command=lambda: AccountWindow(root))
 add_button.config(highlightbackground=HIGHLIGHT_COLOR)
 add_button.pack(side="left", ipadx=15, ipady=7, padx=(31, 1))
 
