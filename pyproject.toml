@@ -5,8 +5,16 @@ description = "A simple offline password manager"
 requires-python = ">=3.11"
 dependencies = ["cryptography>=44"]
 
-[tool.uv]
-package = false
+[project.scripts]
+lockbox = "lockbox.app:main"
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+source-exclude = ["/.vault", "/.vault.lock"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F"]

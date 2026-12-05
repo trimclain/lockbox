@@ -1,0 +1,33 @@
+#!/bin/sh
+set -eu
+
+case "$#:${1-}" in
+    0:)
+        ;;
+    1:-h|1:--help)
+        echo "Usage: ./install"
+        exit 0
+        ;;
+    *)
+        echo "Usage: ./install" >&2
+        exit 2
+        ;;
+esac
+
+project_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+cd "$project_dir"
+python=${LOCKBOX_PYTHON:-/usr/bin/python3}
+
+if ! command -v uv >/dev/null 2>&1; then
+    echo "Install uv before running this script." >&2
+    exit 1
+fi
+if ! "$python" -c 'import sys; import tkinter; sys.exit(sys.version_info < (3, 11))'; then
+    echo "Lockbox needs Python 3.11 or newer with Tkinter. Set LOCKBOX_PYTHON to select an interpreter." >&2
+    exit 1
+fi
+
+constraints=$(mktemp)
+trap 'rm -f -- "$constraints"' EXIT
+uv export --locked --no-default-groups --no-emit-project --no-hashes --format requirements.txt > "$constraints"
+uv tool install --reinstall-package lockbox --constraints "$constraints" --python "$python" .

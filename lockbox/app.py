@@ -1,22 +1,19 @@
-#!/usr/bin/env python3
-
 import argparse
 import logging
-import os
 import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox, simpledialog
 
 from cryptography.fernet import InvalidToken
 
-from scripts import rpg
-from scripts.vault import Vault
+from . import rpg
+from .paths import vault_path
+from .vault import Vault
 
 logger = logging.getLogger("lockbox")
 
 # ********************************* GLOBALS ***********************************
-PATH = Path(__file__).resolve().parent
-vault = Vault(PATH / ".vault")
+ICON_PATH = Path(__file__).with_name("icon3.png")
 
 # Customizing root
 main_font = ("Arial", 14)  # 10 fonts
@@ -40,9 +37,7 @@ class PopupWindow:
         top = self.top = tk.Toplevel(master)
         top.title("")
         top.resizable(width=False, height=False)
-        icon1 = tk.PhotoImage(
-            file=os.path.join(PATH, "img", "icon3.png")
-        )
+        icon1 = tk.PhotoImage(file=ICON_PATH)
         top.tk.call("wm", "iconphoto", top._w, icon1)
         top.focus_force()
         self.popup_window_label = tk.Label(
@@ -109,9 +104,7 @@ class AccountWindow:
         window = self.window = tk.Toplevel(master)
         window.title(title)
         window.resizable(width=False, height=False)
-        icon2 = tk.PhotoImage(
-            file=os.path.join(PATH, "img", "icon3.png")
-        )
+        icon2 = tk.PhotoImage(file=ICON_PATH)
         window.tk.call("wm", "iconphoto", window._w, icon2)
         window.focus_force()
 
@@ -204,8 +197,7 @@ class NameOrPasChangeWindow:
         else:
             popWin.title("New Password")
         popWin.resizable(width=False, height=False)
-        icon3 = tk.PhotoImage(file=os.path.join(
-            PATH, "img", "icon3.png"))  # Icon
+        icon3 = tk.PhotoImage(file=ICON_PATH)  # Icon
         popWin.tk.call("wm", "iconphoto", popWin._w, icon3)
         popWin.focus_force()
         if oldname:
@@ -359,105 +351,6 @@ def report_callback_exception(exc_type, _error, _traceback):
     logger.error("Unexpected error in UI callback (%s)", exc_type.__name__)
 
 
-# *********************************** DRAW ************************************
-parser = argparse.ArgumentParser(description="Run the Lockbox password manager.")
-parser.add_argument("--verbose", "-v", action="store_true", help="Log successful operations too.")
-args = parser.parse_args()
-logging.basicConfig(
-    level=logging.INFO if args.verbose else logging.WARNING,
-    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-)
-
-# Defining root
-root = tk.Tk()
-root.report_callback_exception = report_callback_exception
-logger.info("Lockbox started")
-root.title("Password Manager")  # Title
-icon = tk.PhotoImage(file=os.path.join(PATH, "img", "icon3.png"))  # Icon
-root.tk.call("wm", "iconphoto", root._w, icon)
-root.withdraw()
-
-
-# ------------------
-# Menu Bar
-
-menubar = tk.Menu(root)
-root.config(menu=menubar)
-
-# File item
-file_menu = tk.Menu(menubar)
-menubar.add_cascade(label="File", menu=file_menu)
-file_menu.add_command(label="Rename", command=rename_entry)
-file_menu.add_command(label="Edit", command=edit_entry)
-file_menu.add_separator()
-file_menu.add_command(label="Exit", command=root.quit)
-
-# Option item
-option_menu = tk.Menu(menubar)
-menubar.add_cascade(label="Options", menu=option_menu, state="disabled")
-# changes whole status, infolabel and midframe colors
-option_menu.add_command(label="Change Font")
-option_menu.add_command(label="Change Background Color")
-option_menu.add_command(label="Change Add Account Button Color")
-option_menu.add_command(label="Change Show Button Color")
-option_menu.add_command(label="Change Delete Button Color")
-
-
-# Change Password item
-change_pass_menu = tk.Menu(menubar)
-menubar.add_cascade(label="Password", menu=change_pass_menu)
-change_pass_menu.add_command(label="EDIT", command=change_main_pass)
-
-
-# ------------------
-# Frames
-top_frame = tk.LabelFrame(root)
-mid_frame = tk.LabelFrame(root, bg=MAIN_COLOR)
-bot_frame = tk.LabelFrame(root)
-
-# Top Frame
-scrollbar = tk.Scrollbar(top_frame)
-scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
-listbox = tk.Listbox(top_frame, width=40, height=15,
-                     font=listbox_item_font, yscrollcommand=scrollbar.set)
-# listbox.config(selectmode=tk.SINGLE) for single choice in lisstbox
-listbox.bind("<<ListboxSelect>>", update_status)
-listbox.pack(fill=tk.BOTH, expand=True)
-scrollbar.config(command=listbox.yview)
-
-# Middle Frame
-del_button = tk.Button(mid_frame, text="Delete", font=button_font,
-                       bg=DEL_BTN_COLOR, fg="white", bd=3, command=delete_acc)
-del_button.pack(side="left", ipadx=15, ipady=7, padx=(1, 4))
-show_button = tk.Button(mid_frame, text="Show", font=button_font,
-                        bd=3, bg=SHOW_BTN_COLOR, fg="white", command=show_info)
-show_button.pack(side="left", ipadx=15, ipady=7)
-add_button = tk.Button(mid_frame, text="Add Account", font=button_font,
-                       bg=ADD_BTN_COLOR, bd=3, command=lambda: AccountWindow(root))
-add_button.config(highlightbackground=HIGHLIGHT_COLOR)
-add_button.pack(side="left", ipadx=15, ipady=7, padx=(31, 1))
-
-# Bottom Frame
-info_label = tk.Label(bot_frame, width=50, height=6,
-                      justify=tk.LEFT, bg=MAIN_COLOR, font=("Arial", 16))
-info_label.pack()
-
-status_bar = tk.Label(root, bd=1, relief=tk.SUNKEN, anchor=tk.E, bg=MAIN_COLOR)
-
-# Reserve space for the controls before giving the list the remaining room.
-status_bar.pack(side=tk.BOTTOM, fill=tk.X)
-bot_frame.pack(side=tk.BOTTOM)
-mid_frame.pack(side=tk.BOTTOM)
-top_frame.pack(fill=tk.BOTH, expand=True)
-
-# Measure the minimum with three account rows, then restore the opening size.
-opening_list_height = listbox.cget("height")
-listbox.configure(height=3)
-root.update_idletasks()
-root.minsize(root.winfo_reqwidth(), root.winfo_reqheight())
-listbox.configure(height=opening_list_height)
-
-
 def open_vault():
     if vault.path.exists():
         PopupWindow(root)
@@ -488,8 +381,114 @@ def open_vault():
     return True
 
 
-if open_vault():
-    root.mainloop()
-else:
-    root.destroy()
-logger.info("Lockbox closed")
+def main():
+    global vault, root, listbox, del_button, show_button, info_label, status_bar
+
+    parser = argparse.ArgumentParser(description="Run the Lockbox password manager.")
+    parser.add_argument("--verbose", "-v", action="store_true", help="Log successful operations too.")
+    args = parser.parse_args()
+    logging.basicConfig(
+        level=logging.INFO if args.verbose else logging.WARNING,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+
+    path = vault_path()
+    try:
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    except OSError as error:
+        parser.exit(1, f"Could not create the vault directory: {error}\n")
+    vault = Vault(path)
+
+    root = tk.Tk()
+    root.report_callback_exception = report_callback_exception
+    logger.info("Lockbox started")
+    root.title("Password Manager")  # Title
+    icon = tk.PhotoImage(file=ICON_PATH)  # Icon
+    root.tk.call("wm", "iconphoto", root._w, icon)
+    root.withdraw()
+
+
+    # ------------------
+    # Menu Bar
+
+    menubar = tk.Menu(root)
+    root.config(menu=menubar)
+
+    # File item
+    file_menu = tk.Menu(menubar)
+    menubar.add_cascade(label="File", menu=file_menu)
+    file_menu.add_command(label="Rename", command=rename_entry)
+    file_menu.add_command(label="Edit", command=edit_entry)
+    file_menu.add_separator()
+    file_menu.add_command(label="Exit", command=root.quit)
+
+    # Option item
+    option_menu = tk.Menu(menubar)
+    menubar.add_cascade(label="Options", menu=option_menu, state="disabled")
+    # changes whole status, infolabel and midframe colors
+    option_menu.add_command(label="Change Font")
+    option_menu.add_command(label="Change Background Color")
+    option_menu.add_command(label="Change Add Account Button Color")
+    option_menu.add_command(label="Change Show Button Color")
+    option_menu.add_command(label="Change Delete Button Color")
+
+
+    # Change Password item
+    change_pass_menu = tk.Menu(menubar)
+    menubar.add_cascade(label="Password", menu=change_pass_menu)
+    change_pass_menu.add_command(label="EDIT", command=change_main_pass)
+
+
+    # ------------------
+    # Frames
+    top_frame = tk.LabelFrame(root)
+    mid_frame = tk.LabelFrame(root, bg=MAIN_COLOR)
+    bot_frame = tk.LabelFrame(root)
+
+    # Top Frame
+    scrollbar = tk.Scrollbar(top_frame)
+    scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+    listbox = tk.Listbox(top_frame, width=40, height=15,
+                         font=listbox_item_font, yscrollcommand=scrollbar.set)
+    # listbox.config(selectmode=tk.SINGLE) for single choice in lisstbox
+    listbox.bind("<<ListboxSelect>>", update_status)
+    listbox.pack(fill=tk.BOTH, expand=True)
+    scrollbar.config(command=listbox.yview)
+
+    # Middle Frame
+    del_button = tk.Button(mid_frame, text="Delete", font=button_font,
+                           bg=DEL_BTN_COLOR, fg="white", bd=3, command=delete_acc)
+    del_button.pack(side="left", ipadx=15, ipady=7, padx=(1, 4))
+    show_button = tk.Button(mid_frame, text="Show", font=button_font,
+                            bd=3, bg=SHOW_BTN_COLOR, fg="white", command=show_info)
+    show_button.pack(side="left", ipadx=15, ipady=7)
+    add_button = tk.Button(mid_frame, text="Add Account", font=button_font,
+                           bg=ADD_BTN_COLOR, bd=3, command=lambda: AccountWindow(root))
+    add_button.config(highlightbackground=HIGHLIGHT_COLOR)
+    add_button.pack(side="left", ipadx=15, ipady=7, padx=(31, 1))
+
+    # Bottom Frame
+    info_label = tk.Label(bot_frame, width=50, height=6,
+                          justify=tk.LEFT, bg=MAIN_COLOR, font=("Arial", 16))
+    info_label.pack()
+
+    status_bar = tk.Label(root, bd=1, relief=tk.SUNKEN, anchor=tk.E, bg=MAIN_COLOR)
+
+    # Reserve space for the controls before giving the list the remaining room.
+    status_bar.pack(side=tk.BOTTOM, fill=tk.X)
+    bot_frame.pack(side=tk.BOTTOM)
+    mid_frame.pack(side=tk.BOTTOM)
+    top_frame.pack(fill=tk.BOTH, expand=True)
+
+    # Measure the minimum with three account rows, then restore the opening size.
+    opening_list_height = listbox.cget("height")
+    listbox.configure(height=3)
+    root.update_idletasks()
+    root.minsize(root.winfo_reqwidth(), root.winfo_reqheight())
+    listbox.configure(height=opening_list_height)
+
+    if open_vault():
+        root.mainloop()
+    else:
+        root.destroy()
+    logger.info("Lockbox closed")

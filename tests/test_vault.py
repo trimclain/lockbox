@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from cryptography.fernet import InvalidToken
 
-from scripts.vault import Vault
+from lockbox.vault import Vault
 
 
 class VaultTests(unittest.TestCase):

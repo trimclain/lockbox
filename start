@@ -1,4 +1,4 @@
 #!/bin/sh
 
 project_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd) || exit 1
-exec uv run --locked --project "$project_dir" python "$project_dir/main.py" "$@"
+exec uv run --locked --project "$project_dir" lockbox "$@"
