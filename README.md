@@ -24,3 +24,11 @@ to select the system interpreter with Tk support.
 On first launch, choose and confirm a vault password. Lockbox stores your
 encrypted accounts in `.vault` next to `main.py`. Back up that file to keep a
 copy of your vault.
+
+## Run tests
+
+```sh
+uv run --locked python -m unittest discover -s tests -v
+```
+
+The vault tests use dummy accounts and temporary files.
