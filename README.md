@@ -25,10 +25,12 @@ On first launch, choose and confirm a vault password. Lockbox stores your
 encrypted accounts in `.vault` next to `main.py`. Back up that file to keep a
 copy of your vault.
 
-## Run tests
+## Run checks
 
 ```sh
+uv run --locked ruff check .
 uv run --locked python -m unittest discover -s tests -v
 ```
 
-The vault tests use dummy accounts and temporary files.
+GitHub Actions runs these checks on Linux with Python 3.11 on pull requests
+and pushes to `main`. The vault tests use dummy accounts and temporary files.
