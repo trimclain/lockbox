@@ -1,30 +1,25 @@
 # LockBox
 
-A very simple offline Password Manager
+A simple offline password manager for Linux.
 
-## Installation
+## Run from source
 
-1. Install required software
-```
-make
-```
-2. Source the venv
-```
-source .venv/bin/activate
-```
-3. Install required modules
-```
-make reqs
-```
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and make
+sure Python 3.11 or newer has Tkinter available. From the project directory, run:
 
-## How to use
-Run from the project directory
-```
+```sh
+uv sync --locked
 ./start
 ```
 
-The launcher uses the project's virtual environment when present, so you only
-need to activate it during installation.
+`uv` puts the locked dependencies in `.venv`. The launcher uses that
+environment automatically.
+
+If the app reports that Tkinter is missing, install `python3-tk` on Debian or
+Ubuntu, or `tk` on Arch Linux. Then run `uv sync --locked --python /usr/bin/python3`
+to select the system interpreter with Tk support.
+
+## Vault
 
 On first launch, choose and confirm a vault password. Lockbox stores your
 encrypted accounts in `.vault` next to `main.py`. Back up that file to keep a
