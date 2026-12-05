@@ -8,7 +8,7 @@ CHARS = string.ascii_letters + string.digits * 4
 
 def generate_password(stringLength=None):
     if stringLength is None:
-        stringLength = 10 + secrets.randbelow(11)
+        stringLength = 20 + secrets.randbelow(11)
     return ''.join(secrets.choice(CHARS) for _ in range(stringLength))
 
 
